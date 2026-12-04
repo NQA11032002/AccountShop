@@ -12,6 +12,7 @@ import NavigationManager from '@/components/NavigationManager';
 import CoinsSync from '@/components/CoinsSync';
 import Zalo from '@/components/Zalo';
 import CustomerExperience from '@/components/motion/CustomerExperience';
+import WebsiteVisitTracker from '@/components/WebsiteVisitTracker';
 import './globals.css';
 
 const inter = Inter({
@@ -80,6 +81,7 @@ export default function RootLayout({
                     <DataSyncManager />
                     <NavigationManager />
                     <CoinsSync />
+                    <WebsiteVisitTracker />
                     <CustomerExperience>{children}</CustomerExperience>
                     <Zalo />
                     <Toaster />

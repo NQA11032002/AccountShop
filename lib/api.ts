@@ -2003,6 +2003,37 @@ export async function fetchAdminTrafficStats(
     return data;
 }
 
+export async function recordWebsiteVisit(visitorId: string): Promise<void> {
+    const res = await fetch(`${API_URL}/website-visits`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ visitor_id: visitorId }),
+        credentials: 'omit',
+        keepalive: true,
+    });
+    if (!res.ok) throw new Error('Không thể ghi nhận lượt truy cập.');
+}
+
+export type WebsiteVisitStats = {
+    first_recorded_date: string | null;
+    by_day: { date: string; visitors: number | null }[];
+};
+
+export async function fetchAdminWebsiteVisits(
+    sessionId: string,
+    days: number,
+    signal: AbortSignal,
+): Promise<WebsiteVisitStats> {
+    const res = await fetch(`${API_URL}/admin/statistics/website-visits?days=${days}`, {
+        headers: { Authorization: `Bearer ${sessionId}`, Accept: 'application/json' },
+        cache: 'no-store',
+        signal,
+    });
+    if (!res.ok) throw new Error('Không tải được thống kê truy cập.');
+    const { data } = await res.json();
+    return data;
+}
+
 /** GET /api/admin/statistics/revenue-comparison — so sánh doanh thu tháng trước / tháng này / dự báo */
 export async function fetchAdminRevenueComparison(sessionId: string): Promise<{
     success: boolean;

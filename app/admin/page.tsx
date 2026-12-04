@@ -241,6 +241,7 @@ import AdminGiftCampaignTab from "@/components/admin/AdminGiftCampaignTab";
 import AdminPromptManagerTab from "@/components/admin/AdminPromptManagerTab";
 import AdminCourseManagerTab from "@/components/admin/AdminCourseManagerTab";
 import AdminAiGuideManagerTab from "@/components/admin/AdminAiGuideManagerTab";
+import AdminWebsiteVisitsTab from "@/components/admin/AdminWebsiteVisitsTab";
 
 /** Tạm ẩn tab admin — xóa id khỏi set để hiện lại */
 const HIDDEN_ADMIN_TABS = new Set([
@@ -3188,6 +3189,19 @@ QAI Store - Tài khoản cao cấp uy tín #1
               </TabsTrigger>
               )}
 
+              <TabsTrigger
+                value="website-visits"
+                id="website-visits-tab"
+                aria-controls="website-visits-panel"
+                disabled={role !== 'admin'}
+                className="group flex flex-col items-center justify-center gap-2 px-3 py-3 sm:px-6 sm:py-4 rounded-2xl transition-all duration-300 sm:hover:scale-105 data-[state=active]:bg-gradient-to-br data-[state=active]:from-blue-500 data-[state=active]:to-indigo-600 data-[state=active]:text-white data-[state=active]:shadow-2xl hover:bg-gray-50 border-0 disabled:opacity-50"
+              >
+                <BarChart3 className="w-5 h-5 sm:w-6 sm:h-6 transition-transform duration-300 group-hover:scale-110" />
+                <span className="font-semibold text-xs sm:text-sm text-center leading-tight group-data-[state=active]:drop-shadow-lg">
+                  Lượt truy cập
+                </span>
+              </TabsTrigger>
+
               {isAdminTabVisible('inventory-accounts') && (
               <TabsTrigger
                 value="inventory-accounts"
@@ -3367,6 +3381,12 @@ QAI Store - Tài khoản cao cấp uy tín #1
 
       <div className="p-8 pt-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+
+          {role === 'admin' && sessionId && (
+            <TabsContent value="website-visits" id="website-visits-panel" aria-labelledby="website-visits-tab">
+              <AdminWebsiteVisitsTab sessionId={sessionId} />
+            </TabsContent>
+          )}
 
           {/* Overview Tab */}
           <TabsContent value="overview">
