@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { Search, ShoppingCart, Menu, X, User, MapPin, Phone, Wallet, Shield, LogOut, Home, Info, Package, FileText, Mail, Code, Gift, Bot } from 'lucide-react';
+import { Search, ShoppingCart, Menu, X, User, MapPin, Phone, Wallet, Shield, LogOut, Home, Info, Package, FileText, Mail, Code, Gift, Bot, FileCode2 } from 'lucide-react';
 import DataSyncHelper from '@/lib/syncHelper';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,6 +31,7 @@ const navIcons: Record<string, React.ComponentType<{ className?: string }>> = {
   'Hướng dẫn': FileText,
   'Liên hệ': Mail,
   'Câu lệnh': Code,
+  'Skill mẫu': FileCode2,
   'Công cụ AI': Bot,
   'Nhận mã': Gift,
   'Quà tặng': Gift,
@@ -112,12 +113,14 @@ export default function Header() {
     { name: 'Công cụ AI', href: '/cong-cu-ai' },
     { name: 'Khóa học', href: '/lo-trinh-ai' },
     { name: 'Câu lệnh', href: '/prompt' },
+    { name: 'Skill mẫu', href: '/skill' },
     { name: 'Nhận mã', href: '/onetimecode' },
   ];
 
   const collaboratorNavigation = [
     { name: 'Sản phẩm', href: '/collaborator/products' },
     { name: 'Quà tặng', href: '/qua-tang' },
+    { name: 'Skill mẫu', href: '/skill' },
   ];
 
   const navLinks = user?.role === 'collaborator' ? collaboratorNavigation : navigation;
@@ -641,14 +644,14 @@ export default function Header() {
             />
             {/* Panel - stopPropagation để không đóng khi nhấn trong panel */}
             <div
-              className="absolute top-0 right-0 bottom-0 w-[min(320px,85vw)] bg-white flex flex-col animate-in slide-in-from-right duration-300 ease-out shadow-[0_0_0_1px_rgba(0,0,0,0.06),-8px_0_32px_rgba(0,0,0,0.18)]"
+              className="absolute top-0 right-0 bottom-0 w-[min(320px,85vw)] overflow-y-auto overscroll-contain bg-white animate-in slide-in-from-right duration-300 ease-out shadow-[0_0_0_1px_rgba(0,0,0,0.06),-8px_0_32px_rgba(0,0,0,0.18)]"
               onClick={(e) => e.stopPropagation()}
               onTouchEnd={(e) => e.stopPropagation()}
               role="dialog"
               aria-label="Menu điều hướng"
             >
               {/* Drawer header */}
-              <div className="flex items-center justify-between px-5 py-3 border-b border-gray-100 shrink-0 bg-white">
+              <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-3 border-b border-gray-100 bg-white">
                 <span className="font-bold text-lg text-gray-800">Menu</span>
                 <Button
                   variant="ghost"
@@ -661,8 +664,7 @@ export default function Header() {
                 </Button>
               </div>
 
-              {/* Nav links - ĐẶT ĐẦU TIÊN để luôn thấy các trang tab */}
-              <nav className="shrink-0 px-3 py-3 border-b border-gray-100 bg-white">
+              <nav className="px-3 py-3 border-b border-gray-100 bg-white">
                 <p className="px-4 mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500">
                   Điều hướng
                 </p>
@@ -696,8 +698,8 @@ export default function Header() {
                 </div>
               </nav>
 
-              {/* User section + Categories + Contact - scrollable */}
-              <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-3">
+              {/* User section + Categories + Contact */}
+              <div className="px-3 py-3">
                 {/* User section (if logged in) */}
                 {user && (
                   <div className="mb-4 p-3 rounded-xl bg-gradient-to-r from-brand-blue/5 to-brand-emerald/5 border border-gray-100">

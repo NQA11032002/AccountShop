@@ -1,11 +1,12 @@
 "use client";
 
 import { Facebook, MessageCircle, Mail, Phone, MapPin, Clock, Star } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 
-export default function Footer() {
+export default function Footer({ mobileChatLinks }: { mobileChatLinks?: ReactNode }) {
   console.log("Footer component rendered");
 
   const handleNewsletterSubmit = (e: React.FormEvent) => {
@@ -20,6 +21,7 @@ export default function Footer() {
     { name: 'Trang chủ', href: '#home' },
     { name: 'Danh mục giải pháp', href: '#categories' },
     { name: 'Cách mua hàng', href: '#how-to-buy' },
+    { name: 'Skill mẫu', href: '/skill' },
     { name: 'Liên hệ', href: '#contact' },
   ];
 
@@ -181,6 +183,7 @@ export default function Footer() {
               >
                 <Phone className="w-5 h-5" />
               </a>
+              {mobileChatLinks}
             </div>
 
             {/* Newsletter */}

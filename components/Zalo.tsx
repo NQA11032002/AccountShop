@@ -2,17 +2,31 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
 
-export default function ZaloButton() {
+export default function ZaloButton({ inline = false }: { inline?: boolean }) {
+    const pathname = usePathname();
+    const linkClass = cn(
+        "flex shrink-0 items-center justify-center shadow-lg",
+        inline
+            ? "h-10 w-10 rounded-lg"
+            : "h-12 w-12 rounded-full animate-bounce",
+    );
+
     return (
-        <div className="fixed right-3 bottom-4 z-[9999] flex flex-col gap-3 sm:right-5 sm:bottom-5">
+        <div className={inline
+            ? "flex gap-3 sm:hidden"
+            : cn(
+                "fixed right-3 bottom-4 z-[9999] flex-col gap-3 sm:right-5 sm:bottom-5",
+                pathname === "/skill" ? "hidden sm:flex" : "flex",
+            )}>
             {/* Zalo */}
             <Link
                 href="https://zalo.me/0389660305"
                 target="_blank"
                 rel="noopener noreferrer nofollow"
-                className="flex h-12 w-12 items-center justify-center rounded-full z-[10000] bg-[#0068FF] shadow-lg 
-                 transition-transform hover:scale-110 hover:rotate-6 animate-bounce"
+                className={cn(linkClass, "bg-[#0068FF]", !inline && "transition-transform hover:scale-110 hover:rotate-6")}
             >
                 <Image src="/images/contact/zalo.png" alt="Zalo" width={35} height={35} />
             </Link>
@@ -21,8 +35,7 @@ export default function ZaloButton() {
                 href="https://wa.me/+84389660305" // số điện thoại VN: bỏ số 0, thêm +84
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex h-12 w-12 items-center justify-center rounded-full z-[10000] bg-[#25D366] shadow-lg 
-                   animate-bounce"
+                className={cn(linkClass, "bg-[#25D366]")}
             >
                 <Image src="/images/contact/whatapp.png" alt="WhatsApp" width={35} height={35} />
             </Link>
