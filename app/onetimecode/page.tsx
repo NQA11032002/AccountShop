@@ -68,7 +68,7 @@ export default function Prompt() {
             else {
                 toast({
                     title: "⚠️ Không nhận được mã",
-                    description: `Hệ thống chưa ghi nhận email đặt dịch vụ này. Vui lòng kiểm tra lại hoặc liên hệ hỗ trợ qua Zalo/Telegram.`,
+                    description: `Hệ thống chưa ghi nhận email dịch vụ này. Vui lòng kiểm tra lại hoặc liên hệ hỗ trợ qua Zalo.`,
                     variant: "destructive",
                 });
             }
@@ -138,7 +138,7 @@ export default function Prompt() {
                                     {/* Email */}
                                     <div>
                                         <Label htmlFor="emailAccount" className="text-gray-700 font-medium">
-                                            Email đã đặt dịch vụ *
+                                            Email dịch vụ *
                                         </Label>
                                         <Input
                                             id="emailAccount"
@@ -155,7 +155,7 @@ export default function Prompt() {
                                     {/* Problem */}
                                     <div>
                                         <Label htmlFor="emailUser" className="text-gray-700 font-medium">
-                                            Email liên hệ của bạn *
+                                            Email đã đăng ký của bạn *
                                         </Label>
                                         <Input
                                             id="emailUser"
@@ -205,9 +205,9 @@ export default function Prompt() {
 
                                 <div className="mt-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
                                     <p className="text-sm text-blue-800">
-                                        <strong>Lưu ý:</strong> Mã xác thực chỉ có hiệu lực trong thời gian ngắn và được cấp cho từng yêu cầu. Vui lòng nhập đúng email đã đặt dịch vụ để được xử lý chính xác. <br></br>
+                                        <strong>Lưu ý:</strong> Mã xác thực chỉ có hiệu lực trong thời gian ngắn và được cấp cho từng yêu cầu. Vui lòng nhập đúng email dịch vụ để được xử lý chính xác. <br></br>
                                         Vì lý do bảo mật, Anh/Chị không nên chia sẻ mã cho người khác. <br></br>
-                                        Cần hỗ trợ nhanh, vui lòng liên hệ Zalo/điện thoại <strong>038.966.0305</strong> hoặc Telegram <strong>@qaistore</strong>.
+                                        Cần hỗ trợ nhanh, vui lòng liên hệ Zalo/điện thoại <strong>038.966.0305</strong>.
                                     </p>
                                 </div>
                             </CardContent>
