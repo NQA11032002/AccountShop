@@ -32,8 +32,7 @@ import {
   type SkillTemplate,
 } from "@/data/skill-templates";
 import { cn } from "@/lib/utils";
-
-type Platform = "claude" | "gemini" | "chatgpt";
+import SkillGuide, { PLATFORMS, type Platform } from "./SkillGuide";
 
 const CATEGORY_ICONS = {
   video: Video,
@@ -49,39 +48,6 @@ const CATEGORY_ICONS = {
   "doi-song": CalendarDays,
   "tu-tao": FilePlus2,
 } satisfies Record<SkillCategory, typeof PenLine>;
-
-const PLATFORMS = {
-  claude: {
-    name: "Claude",
-    url: "https://claude.ai/customize/skills",
-    help: "https://support.claude.com/en/articles/12512180-use-skills-in-claude",
-    steps: [
-      "Nhấn Tải ZIP để lấy thư mục skill có sẵn tệp SKILL.md.",
-      "Trong Customize → Skills, chọn dấu + → Create skill → Upload a skill.",
-      "Chọn tệp ZIP vừa tải và bật skill trong danh sách.",
-    ],
-  },
-  gemini: {
-    name: "Gemini",
-    url: "https://gemini.google.com/",
-    help: "https://support.google.com/gemini/answer/17094296?hl=en",
-    steps: [
-      "Nhấn Tải SKILL.md.",
-      "Trong Customize → Skills, chọn Create → Upload và chọn tệp vừa tải.",
-      "Xem lại nội dung và chọn Create để lưu skill.",
-    ],
-  },
-  chatgpt: {
-    name: "ChatGPT",
-    url: "https://chatgpt.com/",
-    help: "https://help.openai.com/en/articles/20001066-skills-in-chatgpt",
-    steps: [
-      "Trong Plugins → Skills, chọn Add → Create with chat nếu tài khoản có tab Skills.",
-      "Nhắn «Hãy tạo skill từ hướng dẫn sau» rồi dán nội dung đã sao chép vào cùng tin nhắn.",
-      "Xem lại bản xem trước và làm theo lời nhắc để cài skill.",
-    ],
-  },
-} satisfies Record<Platform, { name: string; url: string; help: string; steps: string[] }>;
 
 const platformIds = ["claude", "gemini", "chatgpt"] as const;
 const helpLinkClass = "font-semibold text-indigo-700 underline-offset-4 hover:underline";
@@ -231,7 +197,6 @@ function SkillDetails({ template, ready }: { template: SkillTemplate; ready: boo
 }
 
 function SkillContent({ platform, template, ready }: { platform: Platform; template: SkillTemplate; ready: boolean }) {
-  const { name, url, help, steps } = PLATFORMS[platform];
   const markdown = formatSkillMarkdown(template);
   const content = platform === "claude" ? markdown : formatSkillInstructions(template);
   const previewId = useId();
@@ -299,31 +264,7 @@ function SkillContent({ platform, template, ready }: { platform: Platform; templ
         {copied ? "Đã sao chép mẫu skill vào bộ nhớ tạm." : copyStatus === "manual" ? "Nội dung đã được chọn. Dùng phím tắt hoặc lệnh Sao chép của thiết bị." : ""}
       </p>
 
-      <div className="mt-5">
-        <h3 className="text-base font-semibold text-slate-950">Cách thêm vào {name}</h3>
-        <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-slate-700 marker:font-semibold marker:text-indigo-700">
-          {steps.map((step) => <li key={step}>{step}</li>)}
-        </ol>
-        {platform === "gemini" && (
-          <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            Nếu tài khoản còn dùng Gems, vào Settings → Gems → New Gem và dán mẫu vào Instructions.{" "}
-            <a href="https://support.google.com/gemini/answer/15146780?hl=en" target="_blank" rel="noopener noreferrer" className={helpLinkClass}>Hướng dẫn về Gems</a>
-          </p>
-        )}
-        {platform === "chatgpt" && (
-          <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            Nếu chưa có tab Skills, tạo hoặc mở một Project rồi dán mẫu vào Project settings → Project instructions.{" "}
-            <a href="https://help.openai.com/en/articles/10169521-projects-in-chatgpt" target="_blank" rel="noopener noreferrer" className={helpLinkClass}>Hướng dẫn về Projects</a>
-          </p>
-        )}
-        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-          <a href={url} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-1 ${helpLinkClass}`}>
-            Mở {name}
-            <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
-          </a>
-          <a href={help} target="_blank" rel="noopener noreferrer" className={helpLinkClass}>Hướng dẫn chính thức</a>
-        </div>
-      </div>
+      <SkillGuide platform={platform} template={template} />
     </>
   );
 }

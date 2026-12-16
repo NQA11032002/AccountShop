@@ -1,9 +1,37 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import SkillLibrary from '../app/skill/SkillLibrary';
 import { SKILL_TEMPLATES, filterSkillTemplates, formatSkillInstructions, formatSkillMarkdown } from '../data/skill-templates';
 
 afterEach(cleanup);
+
+describe('Illustrated installation guides', () => {
+  it('switches the pictures and instructions with the selected platform', () => {
+    render(<SkillLibrary />);
+    for (const [platform, action] of [['Claude', 'Chọn Upload plugin'], ['Gemini', 'Chọn Tải lên'], ['ChatGPT', 'Chọn Create with chat']]) {
+      fireEvent.mouseDown(screen.getByRole('tab', { name: platform }), { button: 0 });
+      expect(screen.getByRole('heading', { name: `Cách thêm vào ${platform}` })).toBeTruthy();
+      expect(screen.getAllByRole('button', { name: /Phóng to bước/ })).toHaveLength(4);
+      expect(screen.getByRole('img', { name: action })).toBeTruthy();
+    }
+  });
+
+  it('shows the current file and supports navigation and closing the enlarged guide', async () => {
+    render(<SkillLibrary />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tạo video AI' }));
+    const opener = screen.getByRole('button', { name: /Phóng to bước 3/ });
+    fireEvent.click(opener);
+    expect(screen.getByRole('dialog').textContent).toContain('tao-video-veo.zip');
+    fireEvent.click(screen.getByRole('button', { name: 'Sau' }));
+    expect(screen.getByRole('dialog').textContent).toContain('Your plugins');
+    expect(screen.getByRole('button', { name: 'Sau' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'ArrowLeft' });
+    expect(screen.getByRole('dialog').textContent).toContain('tao-video-veo.zip');
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng hình' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+});
 
 describe('Video skills', () => {
   it('keeps unique download names and finds Vietnamese titles without accents', () => {
