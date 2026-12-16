@@ -7,7 +7,7 @@ import SkillLibrary from "./SkillLibrary";
 
 export const metadata: Metadata = {
   title: "Skill mẫu cho Claude, Gemini và ChatGPT | QAI STORE",
-  description: "Chọn mẫu skill tiếng Việt, sao chép hướng dẫn hoặc tải SKILL.md để dùng với Claude, Gemini và ChatGPT.",
+  description: "Chọn mẫu skill tiếng Việt để tạo video AI, viết nội dung, soạn bài và làm việc. Sao chép hướng dẫn hoặc tải SKILL.md cho Claude, Gemini và ChatGPT.",
 };
 
 export default function SkillPage() {

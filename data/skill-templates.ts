@@ -1,6 +1,8 @@
 import { EDUCATION_AND_OFFICE_SKILLS } from "./education-office-skills";
+import { VIDEO_SKILLS } from "./video-skills";
 
 export const SKILL_CATEGORIES = {
+  video: "Tạo video AI",
   "day-hoc": "Dạy học",
   "thuyet-trinh": "Thuyết trình",
   "van-ban": "Soạn thảo văn bản",
@@ -23,6 +25,7 @@ export type SkillTemplate = {
   summary: string;
   description: string;
   instructions: string;
+  reference?: { label: string; url: string };
 };
 
 export const SKILL_TEMPLATES = [
@@ -169,9 +172,10 @@ Lập bảng gồm Tuần, Kênh, Chủ đề, Định dạng, Việc cần chu�
 ## Ví dụ yêu cầu
 Lập lịch một tháng cho tiệm bánh, mỗi tuần 2 bài Facebook và 1 video ngắn.`,
   },
+  ...VIDEO_SKILLS,
   {
     id: "viet-kich-ban-video",
-    category: "noi-dung",
+    category: "video",
     title: "Viết kịch bản video",
     summary: "Chia video theo cảnh, lời thoại và thời lượng.",
     description: "Dùng khi người dùng muốn chuyển một ý tưởng thành kịch bản video, kể cả video ngắn và video hướng dẫn.",

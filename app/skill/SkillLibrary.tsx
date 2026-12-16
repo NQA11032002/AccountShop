@@ -18,13 +18,13 @@ import {
   PenLine,
   Presentation,
   Store,
+  Video,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   SKILL_CATEGORIES,
-  SKILL_TEMPLATES,
   filterSkillTemplates,
   formatSkillInstructions,
   formatSkillMarkdown,
@@ -36,6 +36,7 @@ import { cn } from "@/lib/utils";
 type Platform = "claude" | "gemini" | "chatgpt";
 
 const CATEGORY_ICONS = {
+  video: Video,
   "day-hoc": GraduationCap,
   "thuyet-trinh": Presentation,
   "van-ban": FileText,
@@ -86,21 +87,37 @@ const platformIds = ["claude", "gemini", "chatgpt"] as const;
 const helpLinkClass = "font-semibold text-indigo-700 underline-offset-4 hover:underline";
 
 export default function SkillLibrary() {
-  const [template, setTemplate] = useState<SkillTemplate>(SKILL_TEMPLATES[0]);
+  const [selectedId, setSelectedId] = useState<string>();
   const [category, setCategory] = useState<SkillCategory | "all">("all");
   const [query, setQuery] = useState("");
   const [ready, setReady] = useState(false);
   const groupName = useId();
   const visibleTemplates = filterSkillTemplates(category, query);
+  const template = visibleTemplates.find((item) => item.id === selectedId) ?? visibleTemplates[0];
 
   useEffect(() => { setReady(true); }, []);
 
   return (
     <div className="mt-6 grid items-start gap-5 sm:mt-8 lg:grid-cols-[17rem_minmax(0,1fr)] lg:gap-8">
       <aside aria-labelledby="skill-library-title" className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
-        <h2 id="skill-library-title" className="pb-3 pt-1 text-sm font-semibold text-slate-900">
-          Chọn mẫu skill
-        </h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="skill-library-title" className="text-sm font-semibold text-slate-900">
+            Chọn mẫu skill
+          </h2>
+          <button
+            type="button"
+            disabled={!ready}
+            aria-pressed={category === "video"}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-indigo-50 px-3 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 aria-pressed:bg-indigo-700 aria-pressed:text-white"
+            onClick={() => {
+              setCategory(category === "video" ? "all" : "video");
+              setQuery("");
+            }}
+          >
+            <Video aria-hidden="true" className="h-4 w-4" />
+            {SKILL_CATEGORIES.video}
+          </button>
+        </div>
         <div className="space-y-2">
           <Input
             type="search"
@@ -138,11 +155,11 @@ export default function SkillLibrary() {
                     name={groupName}
                     className="peer sr-only"
                     checked={template.id === item.id}
-                    onChange={() => setTemplate(item)}
+                    onChange={() => setSelectedId(item.id)}
                   />
                   <span className="flex h-full min-h-12 items-center gap-2 rounded-xl border border-slate-200 px-2 py-2 transition-colors hover:bg-slate-50 peer-checked:border-indigo-300 peer-checked:bg-indigo-50 peer-checked:text-indigo-950 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-500 sm:gap-3 sm:px-3">
                     <Icon aria-hidden="true" className="h-4 w-4 shrink-0 text-indigo-600" />
-                    <span>
+                    <span className="min-w-0 break-words">
                       <span className="block text-xs font-semibold sm:text-sm">{item.title}</span>
                       <span className="mt-0.5 hidden text-xs leading-relaxed text-slate-600 sm:block">{item.summary}</span>
                     </span>
@@ -164,38 +181,52 @@ export default function SkillLibrary() {
             </Button>
           </div>
         )}
-        <a href="#mau-dang-chon" className={`mt-3 inline-block text-sm lg:hidden ${helpLinkClass}`}>
-          Xem mẫu đã chọn
-        </a>
+        {template && (
+          <a href="#mau-dang-chon" className={`mt-3 inline-block text-sm lg:hidden ${helpLinkClass}`}>
+            Xem mẫu đã chọn
+          </a>
+        )}
       </aside>
 
-      <section id="mau-dang-chon" aria-labelledby="skill-template-title" className="min-w-0 scroll-mt-20 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 lg:p-8">
-        <h2 id="skill-template-title" className="text-2xl font-bold tracking-tight text-slate-950">{template.title}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-slate-600">
-          {template.id === "mau-skill" ? "Thay nội dung trong ngoặc vuông bằng quy trình của bạn trước khi lưu skill." : template.description}
-        </p>
-
-        <Tabs defaultValue="claude" className="mt-5">
-          <TabsList aria-label="Chọn nền tảng AI" className="grid h-auto w-full grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 sm:w-fit">
-            {platformIds.map((platform) => (
-              <TabsTrigger
-                key={platform}
-                value={platform}
-                disabled={!ready}
-                className="min-h-10 rounded-lg px-2 text-xs font-semibold text-slate-600 data-[state=active]:bg-white data-[state=active]:text-indigo-700 sm:px-6 sm:text-sm"
-              >
-                {PLATFORMS[platform].name}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          {platformIds.map((platform) => (
-            <TabsContent key={platform} value={platform} className="mt-4 min-w-0">
-              <SkillContent key={template.id} platform={platform} template={template} ready={ready} />
-            </TabsContent>
-          ))}
-        </Tabs>
-      </section>
+      {template && <SkillDetails template={template} ready={ready} />}
     </div>
+  );
+}
+
+function SkillDetails({ template, ready }: { template: SkillTemplate; ready: boolean }) {
+  return (
+    <section id="mau-dang-chon" aria-labelledby="skill-template-title" className="min-w-0 scroll-mt-20 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 lg:p-8">
+      <h2 id="skill-template-title" className="text-2xl font-bold tracking-tight text-slate-950">{template.title}</h2>
+      <p className="mt-2 text-sm leading-relaxed text-slate-600">
+        {template.id === "mau-skill" ? "Thay nội dung trong ngoặc vuông bằng quy trình của bạn trước khi lưu skill." : template.description}
+      </p>
+      {template.reference && (
+        <a href={template.reference.url} target="_blank" rel="noopener noreferrer" className={`mt-2 inline-flex items-center gap-1 text-sm ${helpLinkClass}`}>
+          {template.reference.label}
+          <ArrowUpRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+        </a>
+      )}
+
+      <Tabs defaultValue="claude" className="mt-5">
+        <TabsList aria-label="Chọn nền tảng AI" className="grid h-auto w-full grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 sm:w-fit">
+          {platformIds.map((platform) => (
+            <TabsTrigger
+              key={platform}
+              value={platform}
+              disabled={!ready}
+              className="min-h-10 rounded-lg px-2 text-xs font-semibold text-slate-600 data-[state=active]:bg-white data-[state=active]:text-indigo-700 sm:px-6 sm:text-sm"
+            >
+              {PLATFORMS[platform].name}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {platformIds.map((platform) => (
+          <TabsContent key={platform} value={platform} className="mt-4 min-w-0">
+            <SkillContent key={template.id} platform={platform} template={template} ready={ready} />
+          </TabsContent>
+        ))}
+      </Tabs>
+    </section>
   );
 }
 
