@@ -25,6 +25,9 @@
 
 .link:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
 .mobile { padding: 10px 16px; border-radius: 12px; }
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .link:not(.mobile) { padding-inline: 8px; }
+}
 .icon {
   display: flex;
   align-items: center;
