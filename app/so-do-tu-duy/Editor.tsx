@@ -3,14 +3,22 @@
 import { useMemo, useRef, useState } from "react";
 import { Copy, ExternalLink, FileUp, ListTree, LockKeyhole, MessageSquareText, Trash2 } from "lucide-react";
 import { ConversionError } from "../doi-file/formats";
-import { example, limit, makePrompt, parseOutline } from "./outline";
+import { limit, makePrompt } from "./outline";
+import { charts, readChart, type Kind } from "./charts";
 import Diagram from "./Diagram";
 
 const field = "w-full resize-y rounded-xl border border-slate-200 bg-slate-50/60 p-3 text-sm leading-6 text-slate-800 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100";
 
 export default function Editor() {
-  const [text, setText] = useState(example);
-  const [answer, setAnswer] = useState("");
+  const [kind, setKind] = useState<Kind>("mind");
+  const [drafts,setDrafts] = useState<Partial<Record<Kind,string>>>({});
+  const [answers,setAnswers] = useState<Partial<Record<Kind,string>>>({});
+  const [name,hint,example] = charts[kind];
+  const text = drafts[kind] ?? example;
+  const answer = answers[kind] ?? "";
+  const prompt = kind === "mind" ? makePrompt(text) :
+    ["Tạo dữ liệu tiếng Việt cho " + name + ". Chỉ trả về văn bản thuần theo mẫu, không giải thích.", hint,
+      "Mỗi ô tối đa 32 ký tự. Mẫu định dạng:",example,"Nội dung cần xử lý:",text].join("\n");
   const [ai, setAi] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -18,12 +26,12 @@ export default function Editor() {
   const fileInput = useRef<HTMLInputElement>(null);
   const source = ai ? answer : text;
   const result = useMemo(() => {
-    try { return { topic: parseOutline(source) }; }
+    try { return { topic: readChart(kind,source) }; }
     catch (e) { return { error: (e as Error).message }; }
-  }, [source]);
+  }, [source,kind]);
 
   function update(value: string) {
-    setText(value);
+    setDrafts(prev=>({...prev,[kind]:value}));
     setMessage("");
     setManualCopy(false);
   }
@@ -44,7 +52,7 @@ export default function Editor() {
   }
   async function copyPrompt() {
     try {
-      await navigator.clipboard.writeText(makePrompt(text));
+      await navigator.clipboard.writeText(prompt);
       setMessage("Đã sao chép. Dán vào ChatGPT hoặc Gemini.");
       setManualCopy(false);
     } catch {
@@ -54,6 +62,15 @@ export default function Editor() {
   }
   return (
     <>
+      <div className="discovery-panel mb-4 flex flex-wrap items-center gap-3 p-4">
+        <label className="flex flex-wrap items-center gap-3 text-sm font-semibold">Loại sơ đồ
+          <select disabled={loading} value={kind} className="max-w-full rounded-xl border border-violet-200 bg-violet-50 p-3 text-violet-800"
+            onChange={e=>{setKind(e.target.value as Kind);setMessage("");setManualCopy(false);}}>
+            {Object.entries(charts).map(([id,[title]])=><option key={id} value={id}>{title}</option>)}
+          </select>
+        </label>
+        <p className="min-w-[200px] flex-1 text-sm text-slate-600">{hint}</p>
+      </div>
       <div className="grid items-stretch gap-5 lg:grid-cols-[350px_minmax(0,1fr)] xl:grid-cols-[370px_minmax(0,1fr)]">
         <section aria-label="Soạn nội dung" className="discovery-panel flex flex-col gap-4 p-4 sm:p-5">
           <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
@@ -75,7 +92,7 @@ export default function Editor() {
           </div>
           <textarea id="mind-source" disabled={loading} value={text} onChange={e => update(e.target.value)}
             className={field + (ai ? " h-24" : " min-h-60 flex-1 lg:min-h-80")}
-            placeholder={ai ? "Ví dụ: Vòng tuần hoàn nước" : "Dòng đầu là chủ đề. Mỗi ý một dòng, thụt vào hai dấu cách cho ý con."} />
+            placeholder={ai ? "Ví dụ: Vòng tuần hoàn nước" : hint} />
           <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
             <input ref={fileInput} hidden type="file" accept=".txt,.md,.pdf,.docx,.pptx" aria-label="Chọn tài liệu"
               onChange={e => {
@@ -93,7 +110,7 @@ export default function Editor() {
             <button onClick={copyPrompt} disabled={loading || !text.trim() || text.length > limit} className="discovery-primary disabled:opacity-50">
               <Copy size={16}/> Sao chép câu lệnh
             </button>
-            {manualCopy && <textarea readOnly aria-label="Câu lệnh" className={field} value={makePrompt(text)} onFocus={e => e.target.select()}/>}
+            {manualCopy && <textarea readOnly aria-label="Câu lệnh" className={field} value={prompt} onFocus={e => e.target.select()}/>}
             <p className="text-xs leading-5 text-slate-600">
               2. Dán câu lệnh vào {["ChatGPT", "Gemini"].map((name, i) =>
                 <span key={name}>{i === 1 && " hoặc "}<a className="font-semibold text-violet-700 underline" target="_blank" rel="noopener noreferrer"
@@ -101,12 +118,12 @@ export default function Editor() {
               )}. Bỏ thông tin cá nhân trước khi gửi.
             </p>
             <label htmlFor="mind-answer" className="text-sm font-semibold">3. Dán kết quả để tạo sơ đồ</label>
-            <textarea id="mind-answer" value={answer} className={field + " h-36"} placeholder="Dán Markdown từ AI vào đây…" onChange={e => setAnswer(e.target.value)}/>
+            <textarea id="mind-answer" value={answer} className={field + " h-36"} placeholder="Dán kết quả từ AI vào đây…" onChange={e => setAnswers({...answers,[kind]:e.target.value})}/>
           </> : <p className="text-xs leading-5 text-slate-600">
-            Dòng đầu là chủ đề. Mỗi ý một dòng, thụt vào hai dấu cách để tạo nhánh con. Sơ đồ cập nhật khi bạn gõ.
+            Sửa bài mẫu theo định dạng trên. Sơ đồ cập nhật khi bạn gõ. Mỗi loại giữ nội dung riêng trong lúc mở trang.
           </p>}
         </section>
-        {result.topic ? <Diagram root={result.topic} source={source}/> :
+        {result.topic ? <Diagram key={kind} kind={kind} root={result.topic} source={source}/> :
           <div className="discovery-panel grid min-h-60 place-content-center gap-3 p-6 text-center text-sm text-slate-600" role="status">
             <ListTree className="mx-auto text-violet-500" size={36}/>
             {ai && !answer.trim() ? "Sơ đồ sẽ hiện ở đây sau khi bạn dán kết quả từ AI." : result.error}

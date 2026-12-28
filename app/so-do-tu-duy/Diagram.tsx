@@ -5,6 +5,8 @@ import { Content } from "@radix-ui/react-dropdown-menu";
 import type { Topic } from "./outline";
 import { layoutMap, layouts, type Layout, type Positions } from "./layout-map";
 import { downloadMap, saveBlob } from "./download";
+import { charts, hierarchical, type Kind } from "./charts";
+import { chartLayout } from "./chart-layout";
 
 const themes = [
   { name: "Đa sắc", colors: ["#7c3aed", "#0284c7", "#0d9488", "#ea580c", "#db2777", "#4f46e5"] },
@@ -13,7 +15,7 @@ const themes = [
 ];
 const iconButton = "grid h-9 w-9 place-items-center rounded-lg text-slate-600 hover:bg-violet-50 hover:text-violet-700 disabled:opacity-40";
 
-export default function Diagram({ root, source }: { root: Topic; source: string }) {
+export default function Diagram({ root, source, kind }: { root: Topic; source: string; kind: Kind }) {
   const [theme, setTheme] = useState(themes[0]);
   const [closed, setClosed] = useState(new Set<number>());
   const [zoom, setZoom] = useState(1);
@@ -23,12 +25,14 @@ export default function Diagram({ root, source }: { root: Topic; source: string 
   const panel = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
-  const [mode, setMode] = useState<Layout>("split");
+  const [mode, setMode] = useState<Layout>(kind==="mind" ? "split" : "tree");
   const [positions, setPositions] = useState<Positions>({});
   const [frame, setFrame] = useState("");
   const moved = useRef(false);
   const pointer = useRef<{ id: number; x: number; y: number; scale: number; node: number; view: string } | null>(null);
-  const map = useMemo(() => layoutMap(root, closed, mode, positions), [root, closed, mode, positions]);
+  const map = useMemo(() => hierarchical(kind)
+    ? {...layoutMap(root, closed, mode, positions, kind==="org"),art:null}
+    : chartLayout(kind,root,positions,i=>theme.colors[i%theme.colors.length]), [root, closed, mode, positions, kind, theme]);
   const color = (n: number) => theme.colors[n % theme.colors.length];
 
   useEffect(() => {
@@ -64,8 +68,7 @@ export default function Diagram({ root, source }: { root: Topic; source: string 
     <div ref={panel} className="discovery-panel flex min-w-0 flex-col fullscreen:rounded-none">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-4">
         <div className="flex items-center gap-2">
-          <h2 className="font-semibold">Sơ đồ</h2>
-          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-600">{root.children.length} nhánh chính</span>
+          <h2 className="font-semibold">{charts[kind][0]}</h2>
         </div>
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger disabled={busy} className="discovery-primary">
@@ -80,16 +83,16 @@ export default function Diagram({ root, source }: { root: Topic; source: string 
         </DropdownMenu>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2 text-sm">
-        <label className="flex items-center gap-2 font-medium">Bố cục
+        {hierarchical(kind) ? <label className="flex items-center gap-2 font-medium">Bố cục
           <select className="rounded-lg border border-slate-200 bg-white px-2 py-2" value={mode}
             onChange={e => { setMode(e.target.value as Layout); setZoom(1); }}>
             {Object.entries(layouts).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
-        </label>
-        <button className="flex items-center gap-1 text-xs font-semibold text-violet-700 disabled:text-slate-400"
+        </label> : <span className="text-xs text-slate-600">{map.nodes.length ? "Kéo các ô để chỉnh vị trí" : "Sửa dữ liệu để cập nhật biểu đồ"}</span>}
+        {!!map.nodes.length && <button className="flex items-center gap-1 text-xs font-semibold text-violet-700 disabled:text-slate-400"
           disabled={!Object.keys(positions).length} onClick={() => { setPositions({}); setZoom(1); }}>
           <RotateCcw size={14}/> Đặt lại vị trí
-        </button>
+        </button>}
       </div>
       {error && <p role="alert" className="p-2 text-sm text-red-700">{error}</p>}
       <div ref={viewport} className="relative min-h-0 flex-1 overflow-auto bg-[radial-gradient(#dfe3f3_1px,transparent_1px)] [background-size:18px_18px]"
@@ -104,10 +107,12 @@ export default function Diagram({ root, source }: { root: Topic; source: string 
           if (drag.current) e.currentTarget.scrollTo(drag.current.x - e.clientX, drag.current.y - e.clientY);
         }}
         onLostPointerCapture={() => { drag.current = null; }}>
-        <svg ref={svg} viewBox={frame || map.viewBox} aria-label={"Sơ đồ tư duy " + root.label}
+        <svg ref={svg} viewBox={frame || map.viewBox} aria-label={charts[kind][0]+" " + root.label}
           className="absolute left-0 top-0 max-w-none select-none"
           style={{ width: zoom * 100 + "%", height: zoom * 100 + "%", cursor: zoom > 1 ? "grab" : "default" }}
           fontFamily="Arial, sans-serif">
+          <defs><marker id="tip" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#475569"/></marker></defs>
+          {map.art}
           {map.edges.map(({ path, branch, main }, i) =>
             <path key={i} d={path} stroke={color(branch)} strokeWidth={main ? 4 : 2} fill="none" opacity={main ? 0.9 : 0.65} />)}
           {map.nodes.map(({ x, y, width, height, topic, branch, lines, depth }) => {
@@ -152,9 +157,14 @@ export default function Diagram({ root, source }: { root: Topic; source: string 
                     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(topic.id); }
                   },
                 } : {})}>
-                <rect x={-width/2} y={-height/2} width={width} height={height} rx={depth ? 12 : 18}
+                {kind==="flow" && topic.label.endsWith("?") ?
+                  <polygon points={`0,${-height/2} ${width/2},0 0,${height/2} ${-width/2},0`} fill={depth?"#fff7ed":ink} stroke={ink} strokeWidth={2}/> :
+                ["bubble","double","circle"].includes(kind) ? <ellipse rx={width/2+6} ry={height/2+10} fill={depth?"white":ink} stroke={ink} strokeWidth="3"/> :
+                <>
+                <rect x={-width/2} y={-height/2} width={width} height={height} rx={kind==="org"?4:kind==="flow" && !depth?32:depth ? 12 : 18}
                   fill={depth ? "#fff" : ink} stroke={ink} strokeOpacity={depth > 1 ? 0.35 : 1} strokeWidth={depth > 1 ? 1.3 : 2}/>
                 {depth === 1 && <rect x={-width/2} y={-height/2} width={width} height={height} rx="12" fill={ink} opacity=".12"/>}
+                </>}
                 {lines.map((line, i) =>
                   <text key={i} x="0" y={(i - (lines.length - 1)/2) * 24 + (depth ? 6 : 7)} textAnchor="middle"
                     fontSize={depth === 0 ? 21 : depth === 1 ? 17 : 16} fontWeight={depth <= 1 ? 700 : 500}
@@ -193,7 +203,7 @@ export default function Diagram({ root, source }: { root: Topic; source: string 
         </div>
       </div>
       <div className="px-4 pb-4 text-center text-xs leading-5 text-slate-500">
-        {closed.size ? <button className="inline-flex items-center gap-1 text-violet-700" onClick={() => setClosed(new Set())}>
+        {!hierarchical(kind) ? "Thay đổi dữ liệu sẽ vẽ lại sơ đồ theo bố cục ban đầu." : closed.size ? <button className="inline-flex items-center gap-1 text-violet-700" onClick={() => setClosed(new Set())}>
           <RotateCcw size={13}/> Mở tất cả nhánh trước khi xuất ảnh đầy đủ
         </button> : root.children.length ? "Kéo một ô để di chuyển cả nhánh. Nhấn để thu gọn. Đổi bố cục hoặc sửa nội dung sẽ đặt lại vị trí." : "Thêm ý ở dòng tiếp theo để tạo nhánh."}
       </div>

@@ -3,10 +3,32 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { example, parseOutline, makePrompt } from "../app/so-do-tu-duy/outline";
 import { layoutMap } from "../app/so-do-tu-duy/layout-map";
 import Editor from "../app/so-do-tu-duy/Editor";
+import { charts, readChart, type Kind } from "../app/so-do-tu-duy/charts";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("mind map", () => {
+  it("renders every diagram sample and preserves drafts when switching", () => {
+    render(<Editor/>);
+    const picker = screen.getByLabelText("Loại sơ đồ");
+    const input = screen.getByLabelText("Văn bản / Markdown") as HTMLTextAreaElement;
+    fireEvent.change(input,{target:{value:"# Bài riêng\n- Ý chính"}});
+    for(const kind of Object.keys(charts) as Kind[]){
+      fireEvent.change(picker,{target:{value:kind}});
+      const svg = document.querySelector("svg[aria-label]");
+      expect(svg?.getAttribute("aria-label")?.startsWith(charts[kind][0])).toBe(true);
+      expect(svg?.getAttribute("viewBox")).not.toMatch(/NaN|Infinity/);
+    }
+    fireEvent.change(picker,{target:{value:"mind"}});
+    expect(input.value).toContain("Bài riêng");
+  });
+
+  it("rejects invalid dates, reverse durations and incomplete relationships",()=>{
+    expect(()=>readChart("gantt","Dự án\nA | 2027-02-29 | 2027-03-01")).toThrow();
+    expect(()=>readChart("gantt","Dự án\nA | 2027-03-02 | 2027-03-01")).toThrow();
+    expect(()=>readChart("network","Mạng\nA ->")).toThrow();
+    expect(()=>readChart("venn","So sánh\nA | B")).toThrow();
+  });
   it.each(["split", "left", "right", "tree"] as const)("moves a subtree and its links in %s", mode => {
     const root = parseOutline(example);
     const original = layoutMap(root, new Set(), mode);

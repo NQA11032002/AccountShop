@@ -41,7 +41,7 @@ export const layouts = { split: "Hai phía", right: "Sang phải", left: "Sang t
 export type Layout = keyof typeof layouts;
 export type Positions = Record<number, { x: number; y: number }>;
 
-export function layoutMap(root: Topic, closed: Set<number>, mode: Layout = "split", offsets: Positions = {}) {
+export function layoutMap(root: Topic, closed: Set<number>, mode: Layout = "split", offsets: Positions = {}, org=false) {
   const vertical = mode === "tree";
   const nodes: Box[] = [];
   const edges: { path: string; branch: number; main: boolean }[] = [];
@@ -86,7 +86,8 @@ export function layoutMap(root: Topic, closed: Set<number>, mode: Layout = "spli
     const my = (parent.y + child.y) / 2;
     const controls = vertical ? [parent.x, my, child.x, my] : [mx, parent.y, mx, child.y];
     edges.push({ branch: child.branch, main: parent === center,
-      path: `M${parent.x},${parent.y} C${controls.join(" ")} ${child.x},${child.y}` });
+      path: org ? `M${parent.x},${parent.y} ` + (vertical ? `V${my} H${child.x} V${child.y}` : `H${mx} V${child.y} H${child.x}`) :
+        `M${parent.x},${parent.y} C${controls.join(" ")} ${child.x},${child.y}` });
   }
   const x = Math.min(...nodes.map(n => n.x - n.width / 2)) - 24;
   const y = Math.min(...nodes.map(n => n.y - n.height / 2)) - 32;
