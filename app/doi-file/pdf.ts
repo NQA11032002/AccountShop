@@ -1,4 +1,5 @@
 import { ConversionError, type Format, type Result } from "./formats";
+import type { Scanner } from "./ocr";
 
 const maxPixels = 24_000_000;
 
@@ -137,7 +138,31 @@ export async function tablePDF(rows: string[][]) {
   return save();
 }
 
-export async function readPDF(file: File, target: Format, base: string) {
+// Keep high-resolution photos and scanned pages within a modest OCR memory budget.
+function scanScale(width: number, height: number, preferred: number) {
+  return Math.min(preferred, 3200 / Math.max(width, height), Math.sqrt(6_000_000 / (width * height)));
+}
+
+export async function readImage(file: File, scanner: Scanner) {
+  const image = await createImageBitmap(file);
+  try {
+    const { width, height } = image;
+    const scale = scanScale(width, height, Math.min(2, Math.max(1, 1600 / width)));
+    const ctx = canvasFor(width * scale, height * scale);
+    try {
+      ctx.fillStyle = "white";
+      ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+      ctx.drawImage(image, 0, 0, ctx.canvas.width, ctx.canvas.height);
+      return await scanner.recognize(ctx.canvas);
+    } finally {
+      ctx.canvas.width = ctx.canvas.height = 0;
+    }
+  } finally {
+    image.close();
+  }
+}
+
+export async function readPDF(file: File, target: Format, base: string, scanner?: Scanner) {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).href;
   const task = pdfjs.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false, maxImageSize: maxPixels });
@@ -150,7 +175,11 @@ export async function readPDF(file: File, target: Format, base: string) {
       throw new ConversionError(`Mỗi lần chuyển tối đa ${asImage ? 30 : 100} trang PDF.`);
     }
     let bytes = 0;
+    let characters = 0;
     for (let n = 1; n <= doc.numPages; n++) {
+      scanner?.signal.throwIfAborted();
+      const prefix = `Trang ${n}/${doc.numPages} · `;
+      scanner?.report(prefix + "Đang đọc PDF…");
       const page = await doc.getPage(n);
       if (asImage) {
         const viewport = page.getViewport({ scale: 1.75 });
@@ -161,15 +190,32 @@ export async function readPDF(file: File, target: Format, base: string) {
         if (bytes > 100 * 1024 * 1024) throw new ConversionError("Tổng ảnh vượt 100 MB. Thử xuất JPG hoặc chia nhỏ PDF.");
         images.push({ name: `${base}-${String(n).padStart(2, "0")}.${target}`, blob });
       } else {
-        const { items } = await page.getTextContent();
-        const content = items.map((item) => "str" in item ? item.str + (item.hasEOL ? "\n" : "") : "").join("").trim();
-        if (!content) throw new ConversionError(`Không đọc được chữ trên trang ${n}. Hãy chọn xuất ảnh cho PDF dạng quét.`);
+        let content = "";
+        if (!scanner?.force) {
+          const { items } = await page.getTextContent();
+          content = items.map((item) => "str" in item ? item.str + (item.hasEOL ? "\n" : "") : "").join("").trim();
+        }
+        if (!content && scanner) {
+          const { width, height } = page.getViewport({ scale: 1 });
+          const viewport = page.getViewport({ scale: scanScale(width, height, 3) });
+          const ctx = canvasFor(viewport.width, viewport.height);
+          try {
+            await page.render({ canvasContext: ctx, viewport, background: "white" }).promise;
+            content = await scanner.recognize(ctx.canvas, prefix);
+          } finally {
+            ctx.canvas.width = ctx.canvas.height = 0;
+          }
+        }
+        if (!content) scanner?.emptyPages.push(n);
+        characters += content.length;
+        if (characters > 500000) throw new ConversionError("PDF vượt 500.000 ký tự. Hãy chia nhỏ tệp.");
         pages.push(content);
       }
       page.cleanup();
     }
     return asImage ? images : pages.join("\n\n");
   } catch (error) {
+    scanner?.signal.throwIfAborted();
     if (error instanceof ConversionError) throw error;
     throw new ConversionError("Không đọc được PDF. Kiểm tra tệp và dùng bản không đặt mật khẩu.");
   } finally {

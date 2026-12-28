@@ -1,5 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
-import { ConversionError, sourceOf, targets, uniqueOutputs, type Format, type Result } from "./formats";
+import { ConversionError, imageFormats, sourceOf, targets, textFormats, uniqueOutputs, type Format, type Result } from "./formats";
+import { createScanner, type Scanner } from "./ocr";
 
 export async function bundle(results: Result[]) {
   if (results.reduce((sum, r) => sum + r.blob.size, 0) > 128 * 1048576) {
@@ -50,9 +51,14 @@ function packageSkill(text: string) {
   return { name: name + ".zip", blob: new Blob([Uint8Array.from(data)], { type: "application/zip" }) };
 }
 
-async function textOutput(text: string, target: Format) {
+function validateText(text: string) {
   if (!text.trim()) throw new ConversionError("Không tìm thấy nội dung chữ trong tệp.");
   if (text.length > 500000) throw new ConversionError("Nội dung quá dài. Hãy chia nhỏ tệp dưới 500.000 ký tự.");
+  return text;
+}
+
+export async function textOutput(text: string, target: Format) {
+  validateText(text);
   if (target === "pdf") return (await import("./pdf")).textPDF(text);
   if (target === "docx") {
     const { Document, Paragraph, Packer } = await import("docx");
@@ -63,29 +69,63 @@ async function textOutput(text: string, target: Format) {
   return new Blob([text], { type: target === "txt" ? "text/plain;charset=utf-8" : "text/markdown;charset=utf-8" });
 }
 
-export async function convert(file: File, target: Format): Promise<Result> {
+function htmlText(html: string) {
+  // Keep markup in an inert template. Never attach file contents to the page.
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const root = template.content;
+  root.querySelectorAll("title,script,style,noscript,template,iframe,svg").forEach(node => node.remove());
+  root.querySelectorAll("br,p,div,li,h1,h2,h3,h4,h5,h6,tr,section,article").forEach(node => node.after("\n"));
+  root.querySelectorAll("td,th").forEach(node => node.after("\t"));
+  return (root.textContent ?? "").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+export async function readText(file: File, batch?: Scanner): Promise<string> {
+  const source = sourceOf(file.name);
+  if (!source || (!textFormats.includes(source) && source !== "zip")) throw new ConversionError("Không hỗ trợ trích xuất chữ từ tệp này.");
+  if (source === "pdf" || imageFormats.includes(source)) {
+    const scanner = batch ?? createScanner();
+    try {
+      const { readPDF, readImage } = await import("./pdf");
+      const text = source === "pdf" ? await readPDF(file, "txt", "", scanner) : await readImage(file, scanner);
+      if (typeof text !== "string" || !text.trim()) throw new ConversionError("Không tìm thấy chữ. Hãy thử ảnh rõ hơn hoặc kiểm tra ngôn ngữ OCR.");
+      return validateText(text);
+    } finally {
+      if (!batch) scanner.close();
+    }
+  }
+  if (source === "xlsx") return validateText(await (await import("./tables")).excelText(file));
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (source === "docx" || source === "pptx" || source === "zip") return validateText(extractText(bytes, source));
+  let content: string;
+  try {
+    content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    throw new ConversionError("Không đọc được văn bản. Hãy lưu tệp với bảng mã UTF-8.");
+  }
+  return validateText(source === "html" ? htmlText(content) : content);
+}
+
+export async function convert(file: File, target: Format, scanner?: Scanner): Promise<Result> {
   const source = sourceOf(file.name);
   if (!source || !targets(source).includes(target)) throw new ConversionError("Cặp định dạng này chưa được hỗ trợ.");
   const base = file.name.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]/g, "_").trim() || "ket-qua";
   const name = `${base}.${target}`;
-  if (source === "pdf") {
+  if (source === "pdf" && imageFormats.includes(target)) {
     const value = await (await import("./pdf")).readPDF(file, target, base);
     if (typeof value === "string") return { name, blob: await textOutput(value, target) };
     return value.length === 1 ? { name, blob: value[0].blob } : { name: base + ".zip", blob: await bundle(value) };
   }
-  if (["png", "jpg", "gif", "bmp", "webp", "avif"].includes(source)) {
+  if (imageFormats.includes(source) && target !== "txt" && target !== "docx") {
     return { name, blob: await (await import("./pdf")).convertImage(file, target) };
   }
   if (target === "mp3" || target === "wav") {
     return { name, blob: await (await import("./audio")).convertAudio(file, target) };
   }
-  if (["xlsx", "csv", "tsv", "json"].includes(source)) {
+  if (target !== "txt" && ["xlsx", "csv", "tsv", "json"].includes(source)) {
     return { name, blob: await (await import("./tables")).convertTable(file, source, target) };
   }
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const text = source === "txt" || source === "md"
-    ? new TextDecoder("utf-8", { fatal: true }).decode(bytes)
-    : extractText(bytes, source);
+  const text = await readText(file, scanner);
   if (target === "zip") return packageSkill(text);
   return { name: source === "zip" && target === "md" ? "SKILL.md" : name, blob: await textOutput(text, target) };
 }

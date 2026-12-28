@@ -32,19 +32,45 @@ function toJSON([header, ...rows]: Rows) {
   return JSON.stringify(rows.map((row) => Object.fromEntries(keys.map((k, i) => [k, row[i] ?? null]))), null, 2);
 }
 
+async function excelBytes(file: File) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let expanded = 0;
+  // Check the declared size before the spreadsheet reader expands XML into cells.
+  unzipSync(bytes, { filter: ({ originalSize }) => {
+    expanded += originalSize;
+    if (expanded > 64 * 1024 * 1024) throw new ConversionError("Tệp Excel quá lớn sau khi giải nén. Hãy chia nhỏ bảng tính.");
+    return false;
+  } });
+  return bytes;
+}
+
+function cellText(value: Cell) {
+  return value instanceof Date ? value.toISOString().replace(/T00:00:00.000Z$/, "") : String(value ?? "");
+}
+
+export async function excelText(file: File) {
+  const { default: readWorkbook } = await import("read-excel-file/browser");
+  const sheets = await readWorkbook(await excelBytes(file), { trim: false, worker: false });
+  let cells = 0;
+  let length = 0;
+  return sheets.map(({ sheet, data }) => {
+    const lines = data.map(row => {
+      cells += row.length;
+      if (cells > maxCells) throw new ConversionError("Bảng vượt quá 250.000 ô.");
+      const line = row.map(cellText).join("\t");
+      length += line.length;
+      if (length > 500000) throw new ConversionError("Bảng vượt 500.000 ký tự.");
+      return line;
+    }).join("\n");
+    return lines.trim() && sheets.length > 1 ? sheet + "\n" + lines : lines;
+  }).join("\n\n");
+}
+
 export async function convertTable(file: File, source: Format, target: Format) {
   let rows: Rows;
   if (source === "xlsx") {
     const { readSheet } = await import("read-excel-file/browser");
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    let expanded = 0;
-    // Check the declared size before the spreadsheet reader expands XML into cells.
-    unzipSync(bytes, { filter: ({ originalSize }) => {
-      expanded += originalSize;
-      if (expanded > 64 * 1024 * 1024) throw new ConversionError("Tệp Excel quá lớn sau khi giải nén. Hãy chia nhỏ bảng tính.");
-      return false;
-    } });
-    rows = await readSheet(bytes, 1, { trim: false, worker: false });
+    rows = await readSheet(await excelBytes(file), 1, { trim: false, worker: false });
   } else {
     if (file.size > 8 * 1024 * 1024) throw new ConversionError("Hãy chia nhỏ bảng văn bản thành các tệp tối đa 8 MB.");
     const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
@@ -73,10 +99,7 @@ export async function convertTable(file: File, source: Format, target: Format) {
   if (target === "pdf") {
     if (width > 12) throw new ConversionError("PDF hỗ trợ tối đa 12 cột. Thử chọn XLSX hoặc CSV.");
     const { tablePDF } = await import("./pdf");
-    return tablePDF(rows.map((row) => Array.from({ length: width }, (_, i) => {
-      const value = row[i];
-      return value instanceof Date ? value.toISOString().replace(/T00:00:00.000Z$/, "") : String(value ?? "");
-    })));
+    return tablePDF(rows.map((row) => Array.from({ length: width }, (_, i) => cellText(row[i]))));
   }
   const csv = Papa.unparse(rows, {
     delimiter: target === "csv" ? "," : "\t",

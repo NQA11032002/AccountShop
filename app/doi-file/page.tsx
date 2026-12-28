@@ -8,8 +8,8 @@ import FileConverter from "./FileConverter";
 import { groups } from "./formats";
 
 export const metadata: Metadata = {
-  title: "Đổi định dạng file | QAI STORE",
-  description: "Chuyển ảnh, PDF, Word, bảng tính, âm thanh và tệp skill ngay trong trình duyệt. Chọn nhiều file và tải kết quả riêng hoặc dạng ZIP.",
+  title: "Đổi file và chuyển ảnh thành văn bản | QAI STORE",
+  description: "Đổi định dạng file, nhận diện chữ tiếng Việt và tiếng Anh từ ảnh, PDF scan. Sửa văn bản và tải TXT, Word hoặc PDF ngay trong trình duyệt.",
 };
 
 const icons = [Images, FileText, Sheet, Music2, Film, PackageOpen];
@@ -26,7 +26,7 @@ export default function ConvertPage() {
               Chuyển đổi <span className="text-indigo-700">định dạng file</span>
             </h1>
             <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
-              Chọn nhiều tệp cùng lúc, đặt định dạng cho từng tệp rồi tải kết quả về máy.
+              Đổi định dạng hoặc lấy chữ từ tài liệu và hình ảnh, chỉnh sửa rồi tải về máy.
             </p>
           </div>
           <FileConverter />
