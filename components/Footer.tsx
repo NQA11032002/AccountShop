@@ -208,16 +208,6 @@ export default function Footer({ mobileChatLinks }: { mobileChatLinks?: ReactNod
                 Nhận thông báo về các sản phẩm mới và ưu đãi đặc biệt
               </p>
             </div>
-
-            {/* Payment Methods */}
-            <div>
-              <h5 className="font-medium mb-3">Phương thức thanh toán</h5>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="bg-gray-800 rounded p-2 text-center text-xs">MoMo</div>
-                <div className="bg-gray-800 rounded p-2 text-center text-xs">ZaloPay</div>
-                <div className="bg-gray-800 rounded p-2 text-center text-xs">Banking</div>
-              </div>
-            </div>
           </div>
         </div>
       </div>
