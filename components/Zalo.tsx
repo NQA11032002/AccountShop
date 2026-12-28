@@ -19,7 +19,7 @@ export default function ZaloButton({ inline = false }: { inline?: boolean }) {
             ? "flex gap-3 sm:hidden"
             : cn(
                 "fixed right-3 bottom-4 z-[9999] flex-col gap-3 sm:right-5 sm:bottom-5",
-                pathname === "/skill" || pathname === "/doi-file" ? "hidden sm:flex" : "flex",
+                ["/skill", "/doi-file", "/so-do-tu-duy"].includes(pathname) ? "hidden sm:flex" : "flex",
             )}>
             {/* Zalo */}
             <Link

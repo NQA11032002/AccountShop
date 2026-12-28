@@ -23,6 +23,7 @@ export default function Footer({ mobileChatLinks }: { mobileChatLinks?: ReactNod
     { name: 'Cách mua hàng', href: '#how-to-buy' },
     { name: 'Skill mẫu', href: '/skill' },
     { name: 'Đổi file', href: '/doi-file' },
+    { name: 'Sơ đồ tư duy', href: '/so-do-tu-duy' },
     { name: 'Liên hệ', href: '#contact' },
   ];
 

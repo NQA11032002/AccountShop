@@ -1,0 +1,70 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { example, parseOutline, makePrompt } from "../app/so-do-tu-duy/outline";
+import { layoutMap } from "../app/so-do-tu-duy/layout-map";
+import Editor from "../app/so-do-tu-duy/Editor";
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+describe("mind map", () => {
+  it("reads fenced Markdown and resets list indentation at a new heading", () => {
+    const root = parseOutline("```markdown\n# **Bài 1**\n## A\n- X\n  - Y\n## B\n- Z\n```");
+    expect(root.label).toBe("Bài 1");
+    expect(root.children.map(n => n.label)).toEqual(["A", "B"]);
+    expect(root.children[0].children[0].children[0].label).toBe("Y");
+    expect(root.children[1].children[0].label).toBe("Z");
+  });
+
+  it("handles numbered outlines, indentation and headings without Markdown", () => {
+    const root = parseOutline("Địa lý\r\n1. Địa hình\r\n1.1 Núi\r\n2. Khí hậu\r\n  Nhiệt đới");
+    expect(root.children.map(n => n.children[0].label)).toEqual(["Núi", "Nhiệt đới"]);
+    const plain = parseOutline("Bài học\nPhần một:\n- A\nPhần hai\n- B");
+    expect(plain.children.map(n => n.children[0].label)).toEqual(["A", "B"]);
+  });
+
+  it("extracts a subject from prose and keeps the facts in separate branches", () => {
+    const root = parseOutline("Quang hợp là quá trình tạo chất hữu cơ. Cây cần ánh sáng.");
+    expect(root.label).toBe("Quang hợp");
+    expect(root.children[0].label).toBe("quá trình tạo chất hữu cơ");
+    expect(root.children[1].children[0].label).toBe("cần ánh sáng.");
+    expect(parseOutline("Nước là một hợp chất.").children[0].label).toBe("một hợp chất.");
+  });
+
+  it("reports empty, oversized and too deeply nested input", () => {
+    expect(() => parseOutline("  ")).toThrow(/Nhập/);
+    expect(() => parseOutline("x".repeat(20001))).toThrow(/20.000/);
+    expect(() => parseOutline("- x\n".repeat(201))).toThrow(/200 ý/);
+    expect(() => parseOutline(Array.from({ length: 9 }, (_, i) => " ".repeat(i) + "- x").join("\n"))).toThrow(/thụt dòng/);
+  });
+
+  it("positions non-overlapping nodes and hides only the collapsed subtree", () => {
+    const root = parseOutline(example);
+    const full = layoutMap(root, new Set());
+    const folded = layoutMap(root, new Set([root.children[0].id]));
+    expect(full.nodes.length - folded.nodes.length).toBe(2);
+    for (const a of full.nodes) for (const b of full.nodes) {
+      if (a !== b) expect(Math.abs(a.x-b.x) >= (a.width+b.width)/2 ||
+        Math.abs(a.y-b.y) >= (a.height+b.height)/2).toBe(true);
+    }
+  });
+
+  it("updates the preview, folds branches and treats HTML as text", () => {
+    render(<Editor/>);
+    fireEvent.click(screen.getByRole("button", { name: "Nguyên liệu" }));
+    expect(screen.queryByText("Nước", {selector:"text"})).toBeNull();
+    fireEvent.change(screen.getByLabelText("Văn bản / Markdown"), {target:{value:"# Test\n- <script>alert(1)</script>"}});
+    expect(document.querySelector("svg script")).toBeNull();
+    expect(document.querySelector("svg[aria-label='Sơ đồ tư duy Test']")?.textContent).toContain("<script>");
+  });
+
+  it("keeps original text separate from AI output and provides a manual copy fallback", async () => {
+    render(<Editor/>);
+    fireEvent.click(screen.getByText("Dùng AI"));
+    fireEvent.click(screen.getByText("Sao chép câu lệnh"));
+    expect((await screen.findByLabelText("Câu lệnh") as HTMLTextAreaElement).value).toBe(makePrompt(example));
+    fireEvent.change(screen.getByLabelText(/Dán kết quả/), {target:{value:"# A\n## B"}});
+    expect(document.querySelector("svg[aria-label='Sơ đồ tư duy A']")).toBeTruthy();
+    fireEvent.click(screen.getByText("Tự động"));
+    expect((screen.getByLabelText("Văn bản / Markdown") as HTMLTextAreaElement).value).toBe(example);
+  });
+});

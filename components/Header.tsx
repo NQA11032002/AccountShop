@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { Search, ShoppingCart, Menu, X, User, MapPin, Phone, Wallet, Shield, LogOut, Home, Info, Package, FileText, Mail, Code, Gift, Bot, FileCode2, ArrowRightLeft } from 'lucide-react';
+import { Search, ShoppingCart, Menu, X, User, MapPin, Phone, Wallet, Shield, LogOut, Home, Info, Package, FileText, Mail, Code, Gift, Bot, FileCode2, ArrowRightLeft, Network } from 'lucide-react';
 import DataSyncHelper from '@/lib/syncHelper';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,6 +33,7 @@ const navIcons: Record<string, React.ComponentType<{ className?: string }>> = {
   'Câu lệnh': Code,
   'Skill mẫu': FileCode2,
   'Đổi file': ArrowRightLeft,
+  'Sơ đồ tư duy': Network,
   'Công cụ AI': Bot,
   'Nhận mã': Gift,
   'Quà tặng': Gift,
@@ -116,6 +117,7 @@ export default function Header() {
     { name: 'Câu lệnh', href: '/prompt' },
     { name: 'Skill mẫu', href: '/skill' },
     { name: 'Đổi file', href: '/doi-file' },
+    { name: 'Sơ đồ tư duy', href: '/so-do-tu-duy' },
     { name: 'Nhận mã', href: '/onetimecode' },
   ];
 
@@ -124,6 +126,7 @@ export default function Header() {
     { name: 'Quà tặng', href: '/qua-tang' },
     { name: 'Skill mẫu', href: '/skill' },
     { name: 'Đổi file', href: '/doi-file' },
+    { name: 'Sơ đồ tư duy', href: '/so-do-tu-duy' },
   ];
 
   const navLinks = user?.role === 'collaborator' ? collaboratorNavigation : navigation;
@@ -626,7 +629,7 @@ export default function Header() {
         )}
 
         {/* Desktop Nav */}
-        <nav className="hidden lg:flex items-center justify-center h-12 gap-2 xl:gap-6">
+        <nav className="hidden lg:flex items-center justify-between h-12 whitespace-nowrap">
           {navLinks.map((item) => (
             <div key={item.name} className="relative group">
               <HeaderNavLink href={item.href}>{item.name}</HeaderNavLink>
