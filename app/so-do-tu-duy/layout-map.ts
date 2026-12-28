@@ -37,7 +37,12 @@ function wrap(label: string, size: number) {
   return { lines, width: Math.ceil(widest * size) + 32 };
 }
 
-export function layoutMap(root: Topic, closed: Set<number>) {
+export const layouts = { split: "Hai phía", right: "Sang phải", left: "Sang trái", tree: "Cây dọc" };
+export type Layout = keyof typeof layouts;
+export type Positions = Record<number, { x: number; y: number }>;
+
+export function layoutMap(root: Topic, closed: Set<number>, mode: Layout = "split", offsets: Positions = {}) {
+  const vertical = mode === "tree";
   const nodes: Box[] = [];
   const edges: { path: string; branch: number; main: boolean }[] = [];
   function span(group: Box[], gap: number) {
@@ -49,29 +54,40 @@ export function layoutMap(root: Topic, closed: Set<number>) {
     const { lines, width } = wrap(topic.label, depth === 0 ? 21 : depth === 1 ? 17 : 16);
     const height = lines.length * 24 + (depth === 0 ? 32 : depth === 1 ? 22 : 12);
     return { topic, depth, branch, children, lines, width, height, x: 0, y: 0,
-      span: Math.max(height, span(children, 14)) };
+      span: Math.max(vertical ? width : height, span(children, 14)) };
   }
   const center = measure(root, 0, 0);
   nodes.push(center);
   function place(parent: Box, group: Box[], side: number) {
     const main = parent === center;
     const gap = main ? 66 : 14;
-    let top = parent.y - span(group, gap) / 2;
+    let top = (vertical ? parent.x : parent.y) - span(group, gap) / 2;
     for (const child of group) {
-      const start = parent.x + side * parent.width / 2;
-      const end = start + side * (main ? 64 : 40);
-      child.x = end + side * child.width / 2;
-      child.y = top + child.span / 2;
-      const mid = (start + end) / 2;
-      edges.push({ branch: child.branch, main,
-        path: "M" + start + "," + parent.y + " C" + mid + "," + parent.y + " " + mid + "," + child.y + " " + end + "," + child.y });
+      const distance = main ? 64 : 40;
+      const delta = offsets[child.topic.id] ?? { x: 0, y: 0 };
+      child.x = delta.x + (vertical ? top + child.span / 2 :
+        parent.x + side * ((parent.width + child.width) / 2 + distance));
+      child.y = delta.y + (vertical ? parent.y + (parent.height + child.height) / 2 + distance :
+        top + child.span / 2);
       nodes.push(child);
       place(child, child.children, side);
       top += child.span + gap;
     }
   }
-  place(center, center.children.filter((_, i) => i % 2 === 0), 1);
-  place(center, center.children.filter((_, i) => i % 2 !== 0), -1);
+  if (mode === "split") {
+    place(center, center.children.filter((_, i) => i % 2 === 0), 1);
+    place(center, center.children.filter((_, i) => i % 2 !== 0), -1);
+  } else place(center, center.children, mode === "left" ? -1 : 1);
+
+  // Move the central label independently, then redraw all links behind the boxes.
+  Object.assign(center, offsets[root.id]);
+  for (const parent of nodes) for (const child of parent.children) {
+    const mx = (parent.x + child.x) / 2;
+    const my = (parent.y + child.y) / 2;
+    const controls = vertical ? [parent.x, my, child.x, my] : [mx, parent.y, mx, child.y];
+    edges.push({ branch: child.branch, main: parent === center,
+      path: `M${parent.x},${parent.y} C${controls.join(" ")} ${child.x},${child.y}` });
+  }
   const x = Math.min(...nodes.map(n => n.x - n.width / 2)) - 24;
   const y = Math.min(...nodes.map(n => n.y - n.height / 2)) - 32;
   const width = Math.max(...nodes.map(n => n.x + n.width / 2)) + 24 - x;

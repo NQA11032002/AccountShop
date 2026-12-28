@@ -7,6 +7,21 @@ import Editor from "../app/so-do-tu-duy/Editor";
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe("mind map", () => {
+  it.each(["split", "left", "right", "tree"] as const)("moves a subtree and its links in %s", mode => {
+    const root = parseOutline(example);
+    const original = layoutMap(root, new Set(), mode);
+    const moved = layoutMap(root, new Set(), mode, { [root.children[0].id]: { x: 25, y: -40 } });
+    const branch = original.nodes.find(n => n.topic === root.children[0])!;
+    if (mode === "tree") expect(branch.y).toBeGreaterThan(0);
+    else expect(Math.sign(branch.x)).toBe(mode === "left" ? -1 : 1);
+    original.nodes.forEach((n, i) => {
+      const shifts = n.depth > 0 && n.branch === 0;
+      expect(moved.nodes[i].x).toBe(n.x + (shifts ? 25 : 0));
+      expect(moved.nodes[i].y).toBe(n.y - (shifts ? 40 : 0));
+    });
+    expect(moved.edges[0].path).not.toBe(original.edges[0].path);
+  });
+
   it("reads fenced Markdown and resets list indentation at a new heading", () => {
     const root = parseOutline("```markdown\n# **Bài 1**\n## A\n- X\n  - Y\n## B\n- Z\n```");
     expect(root.label).toBe("Bài 1");

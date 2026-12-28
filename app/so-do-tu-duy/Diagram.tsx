@@ -3,7 +3,7 @@ import { Check, Download, Maximize, Minus, Plus, RotateCcw, Scan } from "lucide-
 import { DropdownMenu, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Content } from "@radix-ui/react-dropdown-menu";
 import type { Topic } from "./outline";
-import { layoutMap } from "./layout-map";
+import { layoutMap, layouts, type Layout, type Positions } from "./layout-map";
 import { downloadMap, saveBlob } from "./download";
 
 const themes = [
@@ -23,13 +23,21 @@ export default function Diagram({ root, source }: { root: Topic; source: string 
   const panel = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
-  const map = useMemo(() => layoutMap(root, closed), [root, closed]);
+  const [mode, setMode] = useState<Layout>("split");
+  const [positions, setPositions] = useState<Positions>({});
+  const [frame, setFrame] = useState("");
+  const moved = useRef(false);
+  const pointer = useRef<{ id: number; x: number; y: number; scale: number; node: number; view: string } | null>(null);
+  const map = useMemo(() => layoutMap(root, closed, mode, positions), [root, closed, mode, positions]);
   const color = (n: number) => theme.colors[n % theme.colors.length];
 
   useEffect(() => {
+    setPositions({});
+    pointer.current = null;
+    setFrame("");
     setClosed(previous => previous.size ? new Set<number>() : previous);
     setError("");
-  }, [root]);
+  }, [root, mode]);
 
   function toggle(id: number) {
     const next = new Set(closed);
@@ -71,6 +79,18 @@ export default function Diagram({ root, source }: { root: Topic; source: string 
           </Content>
         </DropdownMenu>
       </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2 text-sm">
+        <label className="flex items-center gap-2 font-medium">Bố cục
+          <select className="rounded-lg border border-slate-200 bg-white px-2 py-2" value={mode}
+            onChange={e => { setMode(e.target.value as Layout); setZoom(1); }}>
+            {Object.entries(layouts).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+          </select>
+        </label>
+        <button className="flex items-center gap-1 text-xs font-semibold text-violet-700 disabled:text-slate-400"
+          disabled={!Object.keys(positions).length} onClick={() => { setPositions({}); setZoom(1); }}>
+          <RotateCcw size={14}/> Đặt lại vị trí
+        </button>
+      </div>
       {error && <p role="alert" className="p-2 text-sm text-red-700">{error}</p>}
       <div ref={viewport} className="relative min-h-0 flex-1 overflow-auto bg-[radial-gradient(#dfe3f3_1px,transparent_1px)] [background-size:18px_18px]"
         style={{ flexBasis: "clamp(320px, 45vw, 470px)" }}
@@ -84,7 +104,7 @@ export default function Diagram({ root, source }: { root: Topic; source: string 
           if (drag.current) e.currentTarget.scrollTo(drag.current.x - e.clientX, drag.current.y - e.clientY);
         }}
         onLostPointerCapture={() => { drag.current = null; }}>
-        <svg ref={svg} viewBox={map.viewBox} aria-label={"Sơ đồ tư duy " + root.label}
+        <svg ref={svg} viewBox={frame || map.viewBox} aria-label={"Sơ đồ tư duy " + root.label}
           className="absolute left-0 top-0 max-w-none select-none"
           style={{ width: zoom * 100 + "%", height: zoom * 100 + "%", cursor: zoom > 1 ? "grab" : "default" }}
           fontFamily="Arial, sans-serif">
@@ -96,9 +116,38 @@ export default function Diagram({ root, source }: { root: Topic; source: string 
             const folded = closed.has(topic.id);
             return (
               <g key={topic.id} transform={"translate(" + x + " " + y + ")"}
+                style={{ touchAction: "none", cursor: pointer.current?.node === topic.id ? "grabbing" : "grab" }}
+                onPointerDown={e => {
+                  e.stopPropagation();
+                  const matrix = svg.current?.getScreenCTM();
+                  if (!matrix?.a || e.button !== 0 || !e.isPrimary) return;
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                  moved.current = false;
+                  pointer.current = { id: e.pointerId, x: e.clientX, y: e.clientY, scale: matrix.a, node: topic.id, view: map.viewBox };
+                }}
+                onPointerMove={e => {
+                  const start = pointer.current;
+                  if (!start || e.pointerId !== start.id) return;
+                  const dx = e.clientX - start.x, dy = e.clientY - start.y;
+                  if (!moved.current && Math.hypot(dx, dy) < 4) return;
+                  moved.current = true;
+                  setFrame(start.view);
+                  start.x = e.clientX;
+                  start.y = e.clientY;
+                  setPositions(prev => ({ ...prev, [start.node]: {
+                    x: (prev[start.node]?.x ?? 0) + dx / start.scale,
+                    y: (prev[start.node]?.y ?? 0) + dy / start.scale,
+                  }}));
+                }}
+                onLostPointerCapture={e => {
+                  if (pointer.current?.id === e.pointerId) {
+                    pointer.current = null;
+                    setFrame("");
+                  }
+                }}
                 {...(interactive ? {
                   role: "button", tabIndex: 0, "aria-expanded": !folded, "aria-label": topic.label,
-                  cursor: "pointer", onClick: () => toggle(topic.id),
+                  onClick: e => { if (!moved.current || !e.detail) toggle(topic.id); },
                   onKeyDown: (e: React.KeyboardEvent) => {
                     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(topic.id); }
                   },
@@ -146,7 +195,7 @@ export default function Diagram({ root, source }: { root: Topic; source: string 
       <div className="px-4 pb-4 text-center text-xs leading-5 text-slate-500">
         {closed.size ? <button className="inline-flex items-center gap-1 text-violet-700" onClick={() => setClosed(new Set())}>
           <RotateCcw size={13}/> Mở tất cả nhánh trước khi xuất ảnh đầy đủ
-        </button> : root.children.length ? "Nhấn vào nhánh có dấu − để thu gọn. Phóng to rồi kéo để di chuyển." : "Thêm ý ở dòng tiếp theo để tạo nhánh."}
+        </button> : root.children.length ? "Kéo một ô để di chuyển cả nhánh. Nhấn để thu gọn. Đổi bố cục hoặc sửa nội dung sẽ đặt lại vị trí." : "Thêm ý ở dòng tiếp theo để tạo nhánh."}
       </div>
     </div>
   );
