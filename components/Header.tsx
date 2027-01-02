@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
-import { Search, ShoppingCart, Menu, X, User, MapPin, Phone, Wallet, Shield, LogOut, Home, Info, Package, FileText, Mail, Code, Gift, Bot, FileCode2, ArrowRightLeft, Network } from 'lucide-react';
+import { Search, ShoppingCart, Menu, X, User, MapPin, Phone, Wallet, Shield, LogOut, Home, Info, Package, FileText, Mail, Code, Gift, Bot, FileCode2, ArrowRightLeft, Network, Layers } from 'lucide-react';
 import DataSyncHelper from '@/lib/syncHelper';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,6 +32,7 @@ const navIcons: Record<string, React.ComponentType<{ className?: string }>> = {
   'Liên hệ': Mail,
   'Câu lệnh': Code,
   'Skill mẫu': FileCode2,
+  'Flashcard': Layers,
   'Đổi file': ArrowRightLeft,
   'Sơ đồ tư duy': Network,
   'Công cụ AI': Bot,
@@ -114,6 +115,7 @@ export default function Header() {
     { name: 'Quà tặng', href: '/qua-tang' },
     { name: 'Công cụ AI', href: '/cong-cu-ai' },
     { name: 'Khóa học', href: '/lo-trinh-ai' },
+    { name: 'Flashcard', href: '/flashcard' },
     { name: 'Câu lệnh', href: '/prompt' },
     { name: 'Skill mẫu', href: '/skill' },
     { name: 'Đổi file', href: '/doi-file' },
@@ -123,6 +125,7 @@ export default function Header() {
 
   const collaboratorNavigation = [
     { name: 'Sản phẩm', href: '/collaborator/products' },
+    { name: 'Flashcard', href: '/flashcard' },
     { name: 'Quà tặng', href: '/qua-tang' },
     { name: 'Skill mẫu', href: '/skill' },
     { name: 'Đổi file', href: '/doi-file' },
